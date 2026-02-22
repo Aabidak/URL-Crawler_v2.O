@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Sign Up - URL Crawler</title>
+  <style>
+    /* same CSS as original (auth styles) */
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family: 'Courier New', monospace; background-color:#000; color:#e6fff6; min-height:100vh; overflow-x:hidden; }
+    .auth-view{ display:flex; align-items:center; justify-content:center; min-height:100vh; padding:20px; }
+    .auth-form{ width:100%; max-width:400px; }
+    .auth-title{ font-size:2.5rem; text-align:center; margin-bottom:2rem; color:#00ff00; text-shadow:0 0 20px #00ff00; letter-spacing:2px; }
+    .form-group{ margin-bottom:1.5rem; }
+    .form-input{ width:100%; padding:15px 20px; background:transparent; border:2px solid #00ff00; border-radius:32px; color:#e6fff6; font-size:1rem; font-family:'Courier New', monospace; outline:none; transition:all .3s; box-shadow:0 0 18px rgba(0,255,0,0.5); }
+    .form-input:focus{ border-color:#00ffd5; box-shadow:0 0 25px rgba(0,255,213,0.8); }
+    .form-input::placeholder{ color:rgba(230,255,246,0.5); }
+    .btn{ width:100%; padding:15px 20px; background:#00ff00; border:none; border-radius:32px; color:#000; font-size:1rem; font-weight:bold; font-family:'Courier New', monospace; cursor:pointer; transition:all .3s; box-shadow:0 0 18px rgba(0,255,0,0.7); text-transform:uppercase; letter-spacing:1px; }
+    .btn:hover:not(:disabled){ background:#00ffd5; box-shadow:0 0 30px rgba(0,255,213,1); transform:translateY(-2px); }
+    .btn:disabled{ opacity:.5; cursor:not-allowed; }
+    .toggle-text{ text-align:center; margin-top:1.5rem; color:#e6fff6; }
+    .toggle-link{ color:#00ffd5; cursor:pointer; text-decoration:underline; margin-left:5px; }
+    .toggle-link:hover{ color:#ff3366; }
+    .error-message{ color:#ff6b6b; text-align:center; margin-top:1rem; padding:10px; border:1px solid #ff6b6b; border-radius:16px; background:rgba(255,107,107,0.1); }
+    .success-message{ color:#00ff00; text-align:center; margin-top:1rem; padding:10px; border:1px solid #00ff00; border-radius:16px; background:rgba(0,255,0,0.1); }
+  </style>
+</head>
+<body>
+  <div id="authView" class="auth-view">
+    <div class="auth-form">
+      <h1 class="auth-title" id="authTitle">SIGN UP</h1>
+      <form id="authForm">
+        <div class="form-group">
+          <input type="text" id="name" class="form-input" placeholder="Full name" required>
+        </div>
+        <div class="form-group">
+          <input type="email" id="email" class="form-input" placeholder="Email" required>
+        </div>
+        <div class="form-group">
+          <input type="password" id="password" class="form-input" placeholder="Password" required>
+        </div>
+        <div class="form-group">
+          <input type="password" id="confirmPassword" class="form-input" placeholder="Confirm Password" required>
+        </div>
+        <button type="submit" class="btn" id="authButton">Sign Up</button>
+      </form>
+      <div class="toggle-text">
+        <span id="toggleMessage">Already have an account?</span>
+        <a href="login.html" class="toggle-link" id="gotoLogin">Login</a>
+      </div>
+      <div id="authMessage"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    // Firebase config + auth functions (same as original, unchanged)
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { getAuth, createUserWithEmailAndPassword, updateProfile } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+    import { getFirestore } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCt-rVr_HRmoR93ILeg8KMdYFCTTzZYmN4",
+      authDomain: "subdomain-crawler.firebaseapp.com",
+      projectId: "subdomain-crawler",
+      storageBucket: "subdomain-crawler.firebasestorage.app",
+      messagingSenderId: "201131946106",
+      appId: "1:201131946106:web:48ed03fe163f36d81b4bc3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const authForm = document.getElementById('authForm');
+    const nameInput = document.getElementById('name');
+    const emailInput = document.getElementById('email');
+    const passwordInput = document.getElementById('password');
+    const confirmPasswordInput = document.getElementById('confirmPassword');
+    const authMessage = document.getElementById('authMessage');
+    const authButton = document.getElementById('authButton');
+
+    function showMessage(message, type) {
+      authMessage.innerHTML = `<div class="${type}-message">${message}</div>`;
+      setTimeout(() => { authMessage.innerHTML = ''; }, 5000);
+    }
+
+    authForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const name = nameInput.value.trim();
+      const email = emailInput.value.trim();
+      const password = passwordInput.value;
+      const confirmPassword = confirmPasswordInput.value;
+
+      if (!name || !email || !password || !confirmPassword) {
+        showMessage('Please fill in all fields', 'error');
+        return;
+      }
+
+      if (password !== confirmPassword) {
+        showMessage('Passwords do not match', 'error');
+        return;
+      }
+
+      authButton.disabled = true; authButton.textContent = 'Processing...';
+
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        // set displayName
+        try {
+          await updateProfile(userCredential.user, { displayName: name });
+        } catch (profileErr) {
+          console.warn('Failed to set displayName:', profileErr);
+        }
+        showMessage('Account created successfully!', 'success');
+        // redirect to main index
+        window.location.href = 'index.html';
+      } catch (error) {
+        let errorMsg = 'An error occurred';
+        if (error.code === 'auth/email-already-in-use') errorMsg = 'Email already in use';
+        else if (error.code === 'auth/invalid-email') errorMsg = 'Invalid email address';
+        else if (error.code === 'auth/weak-password') errorMsg = 'Password should be at least 6 characters';
+        showMessage(errorMsg, 'error');
+      } finally {
+        authButton.disabled = false;
+        authButton.textContent = 'Sign Up';
+      }
+    });
+  </script>
+</body>
+</html>

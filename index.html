@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>URL Crawler - Pro Edition</title>
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+    body { font-family:'Courier New', monospace; background-color:#000000; color:#e6fff6; min-height:100vh; overflow-x:hidden; }
+    
+    @media print {
+      body { background: white !important; color: black !important; }
+      .dashboard-header, .history-sidebar, .crawler-input-group, .results-actions, .terminal-window, #deepScanToggle { display: none !important; }
+      .main-content { padding: 0; width: 100%; }
+      .url-item { border: 1px solid #000 !important; color: black !important; background: transparent !important; margin: 2px 0; }
+    }
+
+    .dashboard-header { padding:20px 30px; border-bottom:2px solid #00ff00; display:flex; justify-content:space-between; align-items:center; background:rgba(0,255,0,0.05); }
+    .dashboard-title { font-size:1.5rem; color:#00ff00; text-shadow:0 0 15px #00ff00; }
+    .username{ color:#00ffd5; font-size:1rem; margin-right: 20px; }
+    
+    .btn-logout{ padding:10px 20px; background:#ff3366; border:none; border-radius:20px; color:#000; font-weight:bold; cursor:pointer; transition: all 0.3s ease; }
+    .btn-logout:hover { background:#ff0055; box-shadow: 0 0 20px rgba(255, 51, 102, 0.6); transform: scale(1.05); }
+
+    .btn-crawl { padding:15px 40px; background:#00ff00; border:none; border-radius:32px; color:#000; font-weight:bold; cursor:pointer; box-shadow:0 0 18px rgba(0,255,0,0.7); text-transform:uppercase; transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1); }
+    .btn-crawl:hover:not(:disabled) { background: #00ffd5; box-shadow: 0 0 25px rgba(0, 255, 213, 0.8), 0 0 50px rgba(0, 255, 0, 0.4); transform: translateY(-2px); }
+
+    .btn-stop { 
+      padding:15px 40px; 
+      background:#ff3366; 
+      border:none; 
+      border-radius:32px; 
+      color:#000; 
+      font-weight:bold; 
+      cursor:pointer; 
+      display:none; 
+      text-transform:uppercase; 
+      margin-left:10px; 
+      transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+      box-shadow:0 0 18px rgba(255, 51, 102, 0.5); 
+    }
+    .btn-stop:hover { 
+      background: #ff0055; 
+      box-shadow: 0 0 25px rgba(255, 0, 85, 0.8), 0 0 50px rgba(255, 51, 102, 0.4); 
+      transform: translateY(-2px); 
+    }
+
+    .btn-small { padding:8px 16px; background:transparent; border:2px solid #ff3366; border-radius:20px; color:#ff3366; font-size:.8rem; cursor:pointer; margin: 2px; transition: all 0.2s ease; }
+    .btn-small:hover { background: rgba(255, 51, 102, 0.15); box-shadow: 0 0 15px rgba(255, 51, 102, 0.4); }
+
+    .dashboard-content{ display:flex; min-height:calc(100vh - 80px); }
+    .main-content{ flex:1; padding:40px; overflow-y:auto; }
+    .crawler-section{ max-width:900px; margin:0 auto; }
+    .crawler-input-group{ display:flex; gap:15px; margin: 20px 0; align-items: center; }
+    .crawler-input{ flex:1; padding:15px 25px; background:transparent; border:2px solid #00ff00; border-radius:32px; color:#e6fff6; outline:none; font-family: inherit; }
+    
+    .terminal-window { background:#0a0a0a; border:1px solid #333; border-radius:8px; padding:15px; height:150px; overflow-y:auto; font-size:0.85rem; color:#00ff00; border-left: 4px solid #00ff00; margin-bottom: 20px; }
+    
+    .url-item{ padding:10px 15px; margin-bottom:6px; background:rgba(0,255,213,0.03); border-left:3px solid #00ffd5; color:#e6fff6; word-break:break-all; transition: all 0.2s ease; display: block; overflow: hidden; }
+    .url-item:hover { background: rgba(0, 255, 213, 0.08); transform: scale(1.005); border-left-color: #00ff00; }
+
+    .status-badge { float: right; font-size: 0.7rem; padding: 2px 8px; border-radius: 4px; background: rgba(0, 255, 0, 0.1); border: 1px solid #00ff00; color: #00ff00; margin-left: 15px; font-weight: bold; transition: all 0.3s ease; }
+    .status-404 { border-color: #ff3366; color: #ff3366; background: rgba(255, 51, 102, 0.1); }
+    .status-403 { border-color: #ffcc00; color: #ffcc00; background: rgba(255, 204, 0, 0.1); }
+    .status-pending { border-color: #555; color: #888; background: transparent; }
+
+    .tree-domain { font-weight:bold; color:#00ff00; margin-top:20px; border-bottom: 1px solid #222; padding-bottom: 5px; }
+    .tree-link-container { display: flex; justify-content: space-between; align-items: center; margin: 8px 0 8px 20px; }
+    .tree-link { color:#1e90ff; text-decoration:none; font-size:0.85rem; word-break: break-all; flex: 1; }
+    .tree-link:hover { color: #00ff00 !important; text-decoration: underline; }
+
+    .history-sidebar{ width:350px; background:rgba(0,255,0,0.02); border-left:2px solid #00ff00; padding:20px; overflow-y:auto; }
+    .history-item{ position: relative; padding:15px; margin-bottom:12px; border:1px solid #00ff00; background:rgba(0,255,0,0.05); cursor:pointer; transition: all 0.3s ease; border-left: 4px solid transparent; }
+    .history-item:hover { background: rgba(0, 255, 0, 0.12); border-left: 4px solid #00ff00; transform: translateX(8px); }
+    
+    .btn-delete-hist { position: absolute; top: 10px; right: 10px; background: transparent; border: 1px solid #ff3366; color: #ff3366; border-radius: 4px; cursor: pointer; font-size: 0.6rem; padding: 2px 5px; }
+    .btn-delete-hist:hover { background: #ff3366; color: #000; }
+
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+  <div class="dashboard-header">
+    <div class="dashboard-title">URL CRAWLER v2.O</div>
+    <div>
+      <span class="username" id="username"></span>
+      <button class="btn-logout" id="logoutBtn">Logout</button>
+    </div>
+  </div>
+
+  <div class="dashboard-content">
+    <div class="main-content">
+      <div class="crawler-section">
+        <div class="terminal-window" id="terminalLog">
+          <div>[SYSTEM] Crawler Engine v2.0 Ready. Fallback proxies active.</div>
+        </div>
+
+        <div class="crawler-input-group">
+          <input type="url" id="urlInput" class="crawler-input" placeholder="https://example.com">
+          <button class="btn-crawl" id="crawlBtn">CRAWL</button>
+          <button class="btn-stop" id="stopBtn">STOP</button>
+        </div>
+
+        <div style="color: #00ff00; margin-bottom: 20px; font-size: 0.9rem;">
+          <label style="cursor: pointer;"><input type="checkbox" id="deepScanToggle" checked> Enable Deep Recursive Scan (Level 2)</label>
+        </div>
+
+        <div id="resultsSection" style="display:none; margin-top:30px;">
+          <h3 id="resultsCount" style="color:#00ff00; margin-bottom:15px;">0 URLs Found</h3>
+          <div class="results-actions" style="margin-bottom:20px; display: flex; gap: 5px; flex-wrap: wrap;">
+            <button class="btn-small" id="toggleViewBtn">View as Tree</button>
+            <button class="btn-small" id="verifyStatusBtn">Verify Status (Fast)</button>
+            <button class="btn-small" id="downloadPdfBtn">PDF Export</button>
+            <button class="btn-small" id="resetFilterBtn">Show All</button>
+            <select id="statusFilter" class="btn-small" style="background: black; color: #ff3366; border: 2px solid #ff3366; outline: none; cursor:pointer;">
+                <option value="all">Filter: All</option>
+                <option value="200">Show: 200 OK</option>
+                <option value="404">Show: 404/ERR</option>
+                <option value="???">Show: Pending</option>
+            </select>
+          </div>
+          <div id="resultsContent"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="history-sidebar">
+      <h2 style="color:#00ff00; font-size:1rem; margin-bottom:10px; text-align:center; letter-spacing: 1px;">CRAWL HISTORY</h2>
+      <button id="clearAllHistoryBtn" class="btn-small" style="width: 100%; margin-bottom: 20px; border-color: #ff3366; color: #ff3366;">CLEAR ALL HISTORY</button>
+      <div id="historyList"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js';
+    import { getAuth, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-auth.js';
+    import { getFirestore, collection, addDoc, query, where, orderBy, getDocs, limit, doc, deleteDoc } from 'https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js';
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCt-rVr_HRmoR93ILeg8KMdYFCTTzZYmN4",
+      authDomain: "subdomain-crawler.firebaseapp.com",
+      projectId: "subdomain-crawler",
+      storageBucket: "subdomain-crawler.firebasestorage.app",
+      messagingSenderId: "201131946106",
+      appId: "1:201131946106:web:48ed03fe163f36d81b4bc3"
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+
+    const proxies = ['https://corsproxy.io/?', 'https://api.allorigins.win/raw?url=', 'https://api.codetabs.com/v1/proxy?quest='];
+    let currentResults = new Map(); 
+    let isTreeView = false;
+    let currentUser = null;
+    
+    // TWO SEPARATE FLAGS
+    let stopCrawlRequested = false;
+    let stopVerifyRequested = false;
+
+    const log = (msg) => {
+      const line = document.createElement('div');
+      line.textContent = `[${new Date().toLocaleTimeString()}] ${msg}`;
+      const logDiv = document.getElementById('terminalLog');
+      logDiv.appendChild(line);
+      logDiv.scrollTop = logDiv.scrollHeight;
+    };
+
+    async function verifyStatus(url) {
+      // Re-ordered methods for better success rate
+      const methods = [
+        `https://corsproxy.io/?${encodeURIComponent(url)}`,
+        `https://api.allorigins.win/get?url=${encodeURIComponent(url)}`,
+        `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+      ];
+
+      for (const method of methods) {
+        if(stopVerifyRequested) return "???";
+        try {
+          const controller = new AbortController();
+          const tid = setTimeout(() => controller.abort(), 7000);
+          const response = await fetch(method, { signal: controller.signal });
+          clearTimeout(tid);
+          
+          if (response.ok) {
+            if (method.includes('allorigins')) {
+              const data = await response.json();
+              return data.status ? data.status.http_code.toString() : "200";
+            }
+            return response.status.toString();
+          }
+        } catch (e) { continue; }
+      }
+      return "ERR"; 
+    }
+
+    async function fastFetch(target) {
+      for (const proxy of proxies) {
+        if(stopCrawlRequested) return [];
+        try {
+          const controller = new AbortController();
+          const timeout = setTimeout(() => controller.abort(), 10000);
+          const r = await fetch(proxy + encodeURIComponent(target), { signal: controller.signal });
+          clearTimeout(timeout);
+          if(!r.ok) continue;
+          const html = await r.text();
+          const doc = new DOMParser().parseFromString(html, 'text/html');
+          return Array.from(doc.querySelectorAll('a[href]')).map(a => { 
+                try { 
+                    let href = a.getAttribute('href');
+                    if(!href || href.startsWith('#') || href.startsWith('javascript:')) return null;
+                    if(!href.startsWith('http')) href = new URL(href, target).href;
+                    return href;
+                } catch(e){ return null; }
+            }).filter(u => u && u.startsWith('http'));
+        } catch (e) { continue; }
+      }
+      return [];
+    }
+
+    async function startCrawl(baseUrl) {
+      stopCrawlRequested = false;
+      document.getElementById('stopBtn').style.display = 'inline-block';
+      
+      log(`Phase 1: Scanning Root...`);
+      const rootUrls = await fastFetch(baseUrl);
+      rootUrls.forEach(u => currentResults.set(u, "???"));
+      updateUI();
+
+      if (document.getElementById('deepScanToggle').checked && rootUrls.length > 0) {
+        log(`Phase 2: Deep Scan Initiated...`);
+        const urlObj = new URL(baseUrl);
+        const domainRoot = urlObj.hostname.split('.').slice(-2).join('.'); 
+        
+        const internalLinks = rootUrls
+          .filter(u => u.includes(domainRoot))
+          .filter((value, index, self) => self.indexOf(value) === index)
+          .slice(0, 50); 
+
+        for (const link of internalLinks) {
+          if(stopCrawlRequested) { log("CRAWL STOPPED: No more links will be discovered."); break; }
+          log(`Deep diving: ${new URL(link).pathname}`);
+          const deepUrls = await fastFetch(link);
+          deepUrls.forEach(u => { if(!currentResults.has(u)) currentResults.set(u, "???"); });
+          updateUI();
+        }
+      }
+      
+      log(stopCrawlRequested ? "Scan Halted. Results saved." : "Scan Complete.");
+      saveToHistory(baseUrl);
+      document.getElementById('stopBtn').style.display = 'none';
+    }
+
+    function getStatusClass(status) {
+      if (status == '404') return 'status-404';
+      if (status == '403' || status == '401' || status == 'ERR') return 'status-403';
+      if (status == '???') return 'status-pending';
+      return '';
+    }
+
+    function renderListView(urlsMap) {
+      const content = document.getElementById('resultsContent');
+      let html = '';
+      urlsMap.forEach((status, url) => {
+        html += `<div class="url-item"><span class="url-text">${url}</span><span class="status-badge ${getStatusClass(status)}">${status}</span></div>`;
+      });
+      content.innerHTML = html;
+    }
+
+    function renderTreeView(urlsMap = currentResults) {
+      const groups = {};
+      urlsMap.forEach((status, url) => { 
+        try { const h = new URL(url).hostname; (groups[h] = groups[h] || []).push({url, status}); } catch(e){} 
+      });
+      document.getElementById('resultsContent').innerHTML = Object.keys(groups).map(h => `
+        <div class="tree-domain">▾ ${h}</div>
+        <div>${groups[h].map(item => `
+          <div class="tree-link-container">
+            <a href="${item.url}" target="_blank" class="tree-link">${item.url}</a>
+            <span class="status-badge ${getStatusClass(item.status)}">${item.status}</span>
+          </div>`).join('')}
+        </div>`).join('');
+    }
+
+    function updateUI() {
+      document.getElementById('resultsSection').style.display = 'block';
+      document.getElementById('resultsCount').textContent = `${currentResults.size} URLs Found`;
+      isTreeView ? renderTreeView() : renderListView(currentResults);
+    }
+
+    document.getElementById('statusFilter').addEventListener('change', (e) => {
+        const val = e.target.value;
+        const filtered = new Map();
+        currentResults.forEach((s, u) => {
+            if(val === 'all') filtered.set(u,s);
+            else if(val === '404' && (s === '404' || s === 'ERR')) filtered.set(u,s);
+            else if(s === val) filtered.set(u,s);
+        });
+        isTreeView ? renderTreeView(filtered) : renderListView(filtered);
+    });
+
+    document.getElementById('verifyStatusBtn').addEventListener('click', async () => {
+      stopVerifyRequested = false; 
+      log("STATUS CHECK: Starting verification loop...");
+      
+      const entries = Array.from(currentResults.entries()).filter(([u, s]) => s === "???");
+      const badges = document.querySelectorAll('.status-badge');
+      const batchSize = 3; // Smaller batch to prevent proxy bans
+      
+      for (let i = 0; i < entries.length; i += batchSize) {
+        if(stopVerifyRequested) { log("Verification Aborted."); break; }
+        const batch = entries.slice(i, i + batchSize);
+        await Promise.all(batch.map(async ([url, status]) => {
+          const realStatus = await verifyStatus(url);
+          currentResults.set(url, realStatus);
+          const originalIndex = Array.from(currentResults.keys()).indexOf(url);
+          const badge = badges[originalIndex];
+          if(badge) { 
+            badge.textContent = realStatus; 
+            badge.className = `status-badge ${getStatusClass(realStatus)}`; 
+          }
+        }));
+        // Small pause to be kind to proxies
+        await new Promise(r => setTimeout(r, 500));
+      }
+      log("Verification process finished.");
+      saveToHistory(document.getElementById('urlInput').value);
+    });
+
+    document.getElementById('stopBtn').addEventListener('click', () => {
+      // This ONLY triggers the crawl stop
+      stopCrawlRequested = true; 
+      log("ACTION: DISCOVERY HALTED. Verification will still run if started.");
+    });
+
+    document.getElementById('crawlBtn').addEventListener('click', async () => {
+      const url = document.getElementById('urlInput').value.trim();
+      if (!url) return;
+      currentResults.clear();
+      document.getElementById('crawlBtn').disabled = true;
+      await startCrawl(url);
+      document.getElementById('crawlBtn').disabled = false;
+    });
+
+    document.getElementById('toggleViewBtn').addEventListener('click', () => { isTreeView = !isTreeView; updateUI(); });
+    document.getElementById('downloadPdfBtn').addEventListener('click', () => window.print());
+    document.getElementById('resetFilterBtn').addEventListener('click', () => { document.getElementById('statusFilter').value = 'all'; updateUI(); });
+
+    document.getElementById('clearAllHistoryBtn').addEventListener('click', async () => {
+      if (!currentUser) return;
+      if (confirm("Delete ALL history?")) {
+        const q = query(collection(db, 'crawls'), where('userId', '==', currentUser.uid));
+        const snap = await getDocs(q);
+        const deletes = snap.docs.map(d => deleteDoc(doc(db, 'crawls', d.id)));
+        await Promise.all(deletes);
+        loadHistory();
+      }
+    });
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) { currentUser = user; document.getElementById('username').textContent = user.email; loadHistory(); }
+      else { window.location.href = 'login.html'; }
+    });
+
+    async function saveToHistory(url) {
+      if (!currentUser || currentResults.size === 0) return;
+      const resultsObj = Object.fromEntries(currentResults);
+      await addDoc(collection(db, 'crawls'), { userId: currentUser.uid, url, count: currentResults.size, results: resultsObj, timestamp: new Date().toISOString() });
+      loadHistory();
+    }
+
+    async function loadHistory() {
+      const q = query(collection(db, 'crawls'), where('userId', '==', currentUser.uid), orderBy('timestamp', 'desc'), limit(10));
+      const snap = await getDocs(q);
+      const list = document.getElementById('historyList');
+      list.innerHTML = '';
+      snap.forEach(dbDoc => {
+        const d = dbDoc.data();
+        const id = dbDoc.id;
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        div.innerHTML = `<button class="btn-delete-hist" data-id="${id}">DEL</button><strong>${new URL(d.url).hostname}</strong><br><small>${d.count} Nodes</small>`;
+        div.onclick = (e) => {
+          if (e.target.classList.contains('btn-delete-hist')) return;
+          currentResults.clear();
+          if (d.results) { for (const [u, s] of Object.entries(d.results)) { currentResults.set(u, s); } }
+          document.getElementById('urlInput').value = d.url;
+          updateUI(); 
+        };
+        div.querySelector('.btn-delete-hist').onclick = async (e) => {
+          e.stopPropagation();
+          if(confirm("Delete scan?")) { await deleteDoc(doc(db, 'crawls', id)); loadHistory(); }
+        };
+        list.appendChild(div);
+      });
+    }
+
+    document.getElementById('logoutBtn').addEventListener('click', () => signOut(auth));
+  </script>
+</body>
+</html>
